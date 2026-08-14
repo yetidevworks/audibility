@@ -1,0 +1,60 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/audibility-core",
+    "crates/audibility-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/skulkworks/audibility"
+authors = ["YetiDevWorks"]
+
+[workspace.dependencies]
+# Internal crates
+audibility-core = { path = "crates/audibility-core", version = "0.1.0" }
+
+# Async runtime
+tokio = { version = "1", features = ["full"] }
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+
+# Error handling
+thiserror = "2"
+anyhow = "1"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# HTTP + Audible auth
+reqwest = { version = "0.13", features = ["json", "cookies", "gzip"] }
+rsa = { version = "0.9", features = ["sha2"] }
+sha2 = "0.10"
+base64 = "0.22"
+rand = "0.8"
+uuid = { version = "1", features = ["v4"] }
+chrono = { version = "0.4", features = ["serde"] }
+url = "2"
+
+# Storage
+rusqlite = { version = "0.40", features = ["bundled"] }
+rusqlite_migration = "2"
+directories = "6"
+
+# TUI
+ratatui = "0.30"
+crossterm = "0.29"
+
+# CLI
+clap = { version = "4", features = ["derive"] }
+webbrowser = "1"
+
+[profile.release]
+lto = true
+strip = true

@@ -1,0 +1,28 @@
+[package]
+name = "audibility-cli"
+description = "TUI for your Audible library: browse, sort, and get told when series you love have new books"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "audibility"
+path = "src/main.rs"
+
+[dependencies]
+audibility-core = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+toml = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+rusqlite = { workspace = true }
+chrono = { workspace = true }
+ratatui = { workspace = true }
+crossterm = { workspace = true }
+clap = { workspace = true }
+webbrowser = { workspace = true }
