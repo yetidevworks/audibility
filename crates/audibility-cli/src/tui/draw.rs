@@ -83,7 +83,7 @@ fn draw_series_popup(frame: &mut Frame, app: &App) {
             Span::styled(
                 format!(
                     "  {}{}",
-                    item.release_date.as_deref().unwrap_or(""),
+                    crate::config::display_date(item.release_date.as_deref()),
                     progress
                 ),
                 Style::new().fg(Color::DarkGray),
@@ -127,7 +127,10 @@ fn draw_release_popup(frame: &mut Frame, app: &App) {
             ),
             Span::raw(format!(
                 "  {}",
-                rel.release_date.as_deref().unwrap_or("date unknown")
+                match crate::config::display_date(rel.release_date.as_deref()) {
+                    d if d.is_empty() => "date unknown".to_string(),
+                    d => d,
+                }
             )),
         ]));
         let mut detail = format!(
@@ -265,7 +268,7 @@ fn draw_releases(frame: &mut Frame, area: Rect, app: &mut App) {
                         })
                         .unwrap_or_default(),
                 ),
-                Cell::from(rel.release_date.clone().unwrap_or_default()),
+                Cell::from(crate::config::display_date(rel.release_date.as_deref())),
             ])
         })
         .collect();
@@ -367,7 +370,7 @@ fn draw_detail(frame: &mut Frame, app: &App) {
             .unwrap_or_default(),
     );
     field("Purchased", short_date(book.purchase_date.as_deref()));
-    field("Released", book.release_date.clone().unwrap_or_default());
+    field("Released", crate::config::display_date(book.release_date.as_deref()));
     field("Genres", book.genres.clone().unwrap_or_default());
     field("ASIN", book.asin.clone());
     field("Link", app.product_url(&book.asin));

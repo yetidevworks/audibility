@@ -179,7 +179,7 @@ fn report_releases(
             rel.title.as_deref().unwrap_or(&rel.asin),
             rel.release_date
                 .as_deref()
-                .map(|d| format!(" ({d})"))
+                .map(|d| format!(" ({})", crate::config::display_date(Some(d))))
                 .unwrap_or_default()
         );
         if quiet {
@@ -205,7 +205,10 @@ pub fn releases() -> anyhow::Result<()> {
             rel.score,
             rel.author.as_deref().unwrap_or("?"),
             rel.title.as_deref().unwrap_or(&rel.asin),
-            rel.release_date.as_deref().unwrap_or("release date unknown"),
+            match crate::config::display_date(rel.release_date.as_deref()) {
+                d if d.is_empty() => "release date unknown".to_string(),
+                d => d,
+            },
             rel.series_title
                 .as_deref()
                 .map(|s| format!("[{s} #{}]", rel.series_sequence.as_deref().unwrap_or("?")))

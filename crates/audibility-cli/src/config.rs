@@ -107,7 +107,7 @@ impl Column {
                 .map(|n| n.to_string())
                 .unwrap_or_default(),
             Column::Purchased => short_date(book.purchase_date.as_deref()),
-            Column::Released => book.release_date.clone().unwrap_or_default(),
+            Column::Released => display_date(book.release_date.as_deref()),
             Column::Added => short_date(book.date_added.as_deref()),
             Column::Genres => book.genres.clone().unwrap_or_default(),
             Column::Asin => book.asin.clone(),
@@ -118,6 +118,15 @@ impl Column {
 
 pub fn short_date(iso: Option<&str>) -> String {
     iso.map(|d| d.chars().take(10).collect()).unwrap_or_default()
+}
+
+/// Release date for display. Audible marks unannounced entries with a
+/// far-future placeholder (2200-01-01); show those as TBA.
+pub fn display_date(iso: Option<&str>) -> String {
+    match iso {
+        Some(d) if d >= "2100" => "TBA".to_string(),
+        other => short_date(other),
+    }
 }
 
 fn default_column_names() -> Vec<String> {
