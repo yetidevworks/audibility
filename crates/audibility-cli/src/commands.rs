@@ -29,7 +29,10 @@ pub async fn login(country: String) -> anyhow::Result<()> {
     println!("Copy that full URL from the address bar and paste it below (this prompt must");
     println!("stay open — the code only works with this run's login attempt).\n");
     if webbrowser::open(&request.url).is_err() {
-        println!("Could not open a browser automatically; open this URL yourself:\n\n{}\n", request.url);
+        println!(
+            "Could not open a browser automatically; open this URL yourself:\n\n{}\n",
+            request.url
+        );
     }
 
     print!("Paste the maplanding URL: ");

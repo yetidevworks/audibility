@@ -181,10 +181,12 @@ fn collect_new(
         let rel = WatchedRelease {
             asin: product.asin.clone(),
             title: product.title.clone(),
-            author: product
-                .authors
-                .as_ref()
-                .map(|a| a.iter().map(|p| p.name.clone()).collect::<Vec<_>>().join(", ")),
+            author: product.authors.as_ref().map(|a| {
+                a.iter()
+                    .map(|p| p.name.clone())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            }),
             series_title: first_series.map(|s| s.title.clone()),
             series_sequence: first_series.and_then(|s| s.sequence.clone()),
             release_date: product.release_date.clone(),

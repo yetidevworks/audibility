@@ -28,7 +28,10 @@ pub async fn newest_by_author(
 
 /// All titles related to a series ASIN via its relationships — the cleanest
 /// way to enumerate a series, and not subject to the ~200-row search ceiling.
-pub async fn series_titles(client: &Client, series_asin: &str) -> crate::Result<Vec<CatalogProduct>> {
+pub async fn series_titles(
+    client: &Client,
+    series_asin: &str,
+) -> crate::Result<Vec<CatalogProduct>> {
     let path = format!(
         "/1.0/catalog/products/{series_asin}?response_groups=relationships,{RESPONSE_GROUPS}"
     );

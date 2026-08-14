@@ -133,10 +133,7 @@ fn draw_release_popup(frame: &mut Frame, app: &App) {
                 }
             )),
         ]));
-        let mut detail = format!(
-            "    {}",
-            rel.author.as_deref().unwrap_or("unknown author")
-        );
+        let mut detail = format!("    {}", rel.author.as_deref().unwrap_or("unknown author"));
         if let Some(series) = &rel.series_title {
             detail.push_str(&format!(
                 "  ·  {series} #{}",
@@ -182,8 +179,9 @@ fn verdict_style(v: Verdict) -> Style {
 }
 
 fn draw_book_table(frame: &mut Frame, area: Rect, app: &mut App) {
-    let viewport = area.height.saturating_sub(3) as usize; // borders + header
-    // Keep the selection inside the visible window; only build visible rows.
+    // Viewport is the area minus borders and header. Keep the selection
+    // inside the visible window; only build visible rows.
+    let viewport = area.height.saturating_sub(3) as usize;
     if app.selected < app.offset {
         app.offset = app.selected;
     } else if viewport > 0 && app.selected >= app.offset + viewport {
@@ -263,9 +261,7 @@ fn draw_releases(frame: &mut Frame, area: Rect, app: &mut App) {
                 Cell::from(
                     rel.series_title
                         .as_deref()
-                        .map(|s| {
-                            format!("{s} #{}", rel.series_sequence.as_deref().unwrap_or("?"))
-                        })
+                        .map(|s| format!("{s} #{}", rel.series_sequence.as_deref().unwrap_or("?")))
                         .unwrap_or_default(),
                 ),
                 Cell::from(crate::config::display_date(rel.release_date.as_deref())),
@@ -328,12 +324,10 @@ fn draw_detail(frame: &mut Frame, app: &App) {
     let area = centered(frame.area(), 70, 18);
     frame.render_widget(Clear, area);
 
-    let mut lines = vec![
-        Line::from(Span::styled(
-            book.title.clone(),
-            Style::new().bold().fg(Color::Yellow),
-        )),
-    ];
+    let mut lines = vec![Line::from(Span::styled(
+        book.title.clone(),
+        Style::new().bold().fg(Color::Yellow),
+    ))];
     if let Some(sub) = &book.subtitle {
         lines.push(Line::from(sub.clone()).style(Style::new().italic()));
     }
@@ -361,16 +355,14 @@ fn draw_detail(frame: &mut Frame, app: &App) {
     field(
         "Rating",
         book.rating
-            .map(|r| {
-                format!(
-                    "{r:.1} ({} ratings)",
-                    book.num_ratings.unwrap_or(0)
-                )
-            })
+            .map(|r| format!("{r:.1} ({} ratings)", book.num_ratings.unwrap_or(0)))
             .unwrap_or_default(),
     );
     field("Purchased", short_date(book.purchase_date.as_deref()));
-    field("Released", crate::config::display_date(book.release_date.as_deref()));
+    field(
+        "Released",
+        crate::config::display_date(book.release_date.as_deref()),
+    );
     field("Genres", book.genres.clone().unwrap_or_default());
     field("ASIN", book.asin.clone());
     field("Link", app.product_url(&book.asin));
@@ -408,5 +400,6 @@ fn format_len(minutes: Option<i64>) -> String {
 }
 
 fn short_date(iso: Option<&str>) -> String {
-    iso.map(|d| d.chars().take(10).collect()).unwrap_or_default()
+    iso.map(|d| d.chars().take(10).collect())
+        .unwrap_or_default()
 }

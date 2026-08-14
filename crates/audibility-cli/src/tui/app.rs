@@ -219,7 +219,11 @@ impl App {
             return;
         }
         let (book_title, series_title, series_asin) = match self.selected_book() {
-            Some(b) => (b.title.clone(), b.series_title.clone(), b.series_asin.clone()),
+            Some(b) => (
+                b.title.clone(),
+                b.series_title.clone(),
+                b.series_asin.clone(),
+            ),
             None => return,
         };
         let Some(series_title) = series_title else {
@@ -357,7 +361,10 @@ impl App {
             .enable_all()
             .build()
             .ok()
-            .and_then(|rt| rt.block_on(catalog::series_titles(&client, &series_asin)).ok())
+            .and_then(|rt| {
+                rt.block_on(catalog::series_titles(&client, &series_asin))
+                    .ok()
+            })
             .unwrap_or_default();
         self.series_cache.insert(series_asin, products.clone());
         products
@@ -436,10 +443,9 @@ impl App {
                 }
                 self.status_msg = None;
                 let now = std::time::Instant::now();
-                let is_double = self
-                    .last_click
-                    .take()
-                    .is_some_and(|(at, row)| row == idx && now.duration_since(at).as_millis() < 450);
+                let is_double = self.last_click.take().is_some_and(|(at, row)| {
+                    row == idx && now.duration_since(at).as_millis() < 450
+                });
                 self.selected = idx;
                 if is_double {
                     match self.tab {

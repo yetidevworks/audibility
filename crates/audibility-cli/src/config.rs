@@ -102,10 +102,7 @@ impl Column {
             },
             Column::Percent => format!("{:>4.0}%", book.percent_complete),
             Column::Rating => book.rating.map(|r| format!("{r:.1}★")).unwrap_or_default(),
-            Column::NumRatings => book
-                .num_ratings
-                .map(|n| n.to_string())
-                .unwrap_or_default(),
+            Column::NumRatings => book.num_ratings.map(|n| n.to_string()).unwrap_or_default(),
             Column::Purchased => short_date(book.purchase_date.as_deref()),
             Column::Released => display_date(book.release_date.as_deref()),
             Column::Added => short_date(book.date_added.as_deref()),
@@ -117,7 +114,8 @@ impl Column {
 }
 
 pub fn short_date(iso: Option<&str>) -> String {
-    iso.map(|d| d.chars().take(10).collect()).unwrap_or_default()
+    iso.map(|d| d.chars().take(10).collect())
+        .unwrap_or_default()
 }
 
 /// Release date for display. Audible marks unannounced entries with a
@@ -130,10 +128,20 @@ pub fn display_date(iso: Option<&str>) -> String {
 }
 
 fn default_column_names() -> Vec<String> {
-    ["new", "title", "author", "series", "length", "percent", "rating", "purchased", "released"]
-        .iter()
-        .map(|s| s.to_string())
-        .collect()
+    [
+        "new",
+        "title",
+        "author",
+        "series",
+        "length",
+        "percent",
+        "rating",
+        "purchased",
+        "released",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect()
 }
 
 #[derive(Debug, Deserialize)]

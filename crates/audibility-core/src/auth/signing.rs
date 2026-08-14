@@ -23,7 +23,9 @@ pub fn sign_request(
 ) -> crate::Result<AdpHeaders> {
     // Matches the reference implementations' timestamp: RFC3339 with a literal
     // trailing Z appended; the server only needs header and signature to agree.
-    let date = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string();
+    let date = chrono::Utc::now()
+        .format("%Y-%m-%dT%H:%M:%S%.6fZ")
+        .to_string();
     let data = format!("{method}\n{path_and_query}\n{date}\n{body}\n{adp_token}");
 
     let key = RsaPrivateKey::from_pkcs1_pem(device_private_key_pem)?;

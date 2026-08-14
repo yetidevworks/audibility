@@ -72,9 +72,15 @@ pub fn install(hour: u8) -> anyhow::Result<()> {
         .arg(&path)
         .status()?;
     if !status.success() {
-        anyhow::bail!("launchctl bootstrap failed (plist written to {})", path.display());
+        anyhow::bail!(
+            "launchctl bootstrap failed (plist written to {})",
+            path.display()
+        );
     }
-    println!("Agent installed: daily sync at {hour:02}:15, logs in {}/audibility-sync.log", log_dir()?.display());
+    println!(
+        "Agent installed: daily sync at {hour:02}:15, logs in {}/audibility-sync.log",
+        log_dir()?.display()
+    );
     Ok(())
 }
 

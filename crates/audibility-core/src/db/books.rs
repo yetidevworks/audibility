@@ -191,9 +191,8 @@ pub fn upsert(conn: &Connection, book: &Book, raw_json: Option<&str>) -> crate::
 }
 
 pub fn list_all(conn: &Connection) -> crate::Result<Vec<Book>> {
-    let mut stmt = conn.prepare(
-        "SELECT * FROM books WHERE status = 'Active' ORDER BY purchase_date DESC",
-    )?;
+    let mut stmt =
+        conn.prepare("SELECT * FROM books WHERE status = 'Active' ORDER BY purchase_date DESC")?;
     let books = stmt
         .query_map([], Book::from_row)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -206,9 +205,9 @@ pub fn count(conn: &Connection) -> crate::Result<i64> {
 
 /// Most recent purchase timestamp, used as the `purchased_after` cursor.
 pub fn latest_purchase_date(conn: &Connection) -> crate::Result<Option<String>> {
-    Ok(conn.query_row(
-        "SELECT max(purchase_date) FROM books",
-        [],
-        |r| r.get::<_, Option<String>>(0),
-    )?)
+    Ok(
+        conn.query_row("SELECT max(purchase_date) FROM books", [], |r| {
+            r.get::<_, Option<String>>(0)
+        })?,
+    )
 }

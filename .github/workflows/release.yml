@@ -1,0 +1,314 @@
+name: Release
+
+# A tag push does the real thing. Running this manually from the Actions tab is
+# a rehearsal: it builds every target and checks the tap credentials, but
+# publishes nothing.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  TAP_REPO: yetidevworks/homebrew-audibility
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.cargo.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Read version from Cargo.toml
+        id: cargo
+        run: |
+          set -euo pipefail
+          # The version lives under [workspace.package] in the root manifest.
+          VERSION=$(awk '
+            /^\[workspace.package\]/ {pkg=1; next}
+            /^\[/ {pkg=0}
+            pkg && $1 == "version" && $2 == "=" {
+              gsub(/"/, "", $3)
+              print $3
+              exit
+            }
+          ' Cargo.toml)
+          if [[ -z "${VERSION}" ]]; then
+            echo "Could not read a version from Cargo.toml." >&2
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Cargo version: ${VERSION}"
+
+      - name: Verify the tag matches the crate version
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          CARGO_VERSION='${{ steps.cargo.outputs.version }}'
+          if [[ "${TAG_VERSION}" != "${CARGO_VERSION}" ]]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match Cargo version ${CARGO_VERSION}." >&2
+            echo "Nothing has been published. Fix one or the other and re-tag." >&2
+            exit 1
+          fi
+          echo "Tag ${GITHUB_REF_NAME} matches Cargo version ${CARGO_VERSION}."
+
+      - name: Check the tap push token works
+        env:
+          GITHUB_TOKEN: ${{ secrets.TAP_PUSH_TOKEN }}
+          # A real tag must stop dead on a bad credential. A rehearsal reports
+          # it and carries on, so the builds still get exercised.
+          FATAL: ${{ github.event_name == 'push' }}
+        run: |
+          set -uo pipefail
+          fail() {
+            if [[ "${FATAL}" == "true" ]]; then
+              echo "::error::$1"
+              exit 1
+            fi
+            echo "::warning::$1"
+            exit 0
+          }
+
+          if [[ -z "${GITHUB_TOKEN:-}" ]]; then
+            fail "TAP_PUSH_TOKEN is not set on this repository."
+          fi
+
+          if ! PUSH=$(gh api "/repos/${TAP_REPO}" --jq '.permissions.push // false' 2>/tmp/gh.err); then
+            fail "TAP_PUSH_TOKEN was rejected by GitHub: $(tr -d '\n' < /tmp/gh.err)"
+          fi
+          echo "Push permission on ${TAP_REPO}: ${PUSH}"
+          if [[ "${PUSH}" != "true" ]]; then
+            fail "TAP_PUSH_TOKEN cannot push to ${TAP_REPO}."
+          fi
+
+          # Rehearse the push itself, so a token that reports write access but
+          # is blocked in practice still fails here rather than mid-release.
+          gh repo clone "${TAP_REPO}" tap -- --depth 1 || fail "Could not clone ${TAP_REPO}."
+          cd tap
+          git config user.name "audibility-bot"
+          git config user.email "audibility-bot@users.noreply.github.com"
+          git commit -q --allow-empty -m "rehearsal"
+          gh auth setup-git
+          git push --dry-run origin HEAD:main || fail "A push to ${TAP_REPO} would be rejected."
+          echo "The tap push path works."
+
+  build:
+    name: Build ${{ matrix.target }}
+    needs: verify
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      # Native runners for every target (GitHub's arm64 Linux runners are free
+      # for public repos) — no cross, so aws-lc-rs builds with the runner's
+      # own toolchain everywhere.
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            asset_name: audibility-darwin-aarch64
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            asset_name: audibility-darwin-x86_64
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            asset_name: audibility-linux-x86_64
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            asset_name: audibility-linux-aarch64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build
+        run: cargo build --release --target ${{ matrix.target }} -p audibility-cli
+
+      - name: Package
+        shell: bash
+        run: |
+          cd target/${{ matrix.target }}/release
+          tar czvf ../../../${{ matrix.asset_name }}.tar.gz audibility
+          cd -
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.asset_name }}
+          path: ${{ matrix.asset_name }}.tar.gz
+
+  release:
+    name: Create Release
+    needs: [verify, build]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: artifacts/**/*.tar.gz
+          generate_release_notes: true
+          draft: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  update-formula:
+    name: Update Homebrew tap
+    needs: [verify, release]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      FORMULA_PATH: Formula/audibility.rb
+      VER: ${{ needs.verify.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Download tarballs from the GitHub Release
+        # Pull from the release page (populated by the `release` job) rather
+        # than the Actions artifact API, which can 403 under concurrent access.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/artifacts
+          cd /tmp/artifacts
+          # The assets API returns the odd 5xx, and this job is the last thing
+          # in the release; a transient failure here leaves Homebrew a version
+          # behind while everything else looks shipped, so retry before
+          # giving up.
+          fetch() {
+            for attempt in 1 2 3; do
+              if gh release download "${GITHUB_REF_NAME}" \
+                --repo "${GITHUB_REPOSITORY}" \
+                --pattern "$1" \
+                --clobber; then
+                return 0
+              fi
+              echo "::warning::$1 failed to download (attempt ${attempt}/3)"
+              sleep $(( attempt * 5 ))
+            done
+            echo "::error::$1 could not be downloaded after 3 attempts" >&2
+            return 1
+          }
+
+          for f in \
+            audibility-darwin-aarch64.tar.gz \
+            audibility-darwin-x86_64.tar.gz \
+            audibility-linux-x86_64.tar.gz \
+            audibility-linux-aarch64.tar.gz; do
+            fetch "${f}"
+          done
+          ls -la
+
+      - name: Compute SHAs
+        id: shas
+        run: |
+          set -euo pipefail
+          hash() { sha256sum "$1" | awk '{print $1}'; }
+
+          f=/tmp/artifacts/audibility-darwin-aarch64.tar.gz
+          [[ -f "$f" ]] && echo "darwin_arm64_sha=$(hash "$f")" >> $GITHUB_OUTPUT
+
+          f=/tmp/artifacts/audibility-darwin-x86_64.tar.gz
+          [[ -f "$f" ]] && echo "darwin_x86_64_sha=$(hash "$f")" >> $GITHUB_OUTPUT
+
+          f=/tmp/artifacts/audibility-linux-x86_64.tar.gz
+          [[ -f "$f" ]] && echo "linux_x86_64_sha=$(hash "$f")" >> $GITHUB_OUTPUT
+
+          f=/tmp/artifacts/audibility-linux-aarch64.tar.gz
+          [[ -f "$f" ]] && echo "linux_aarch64_sha=$(hash "$f")" >> $GITHUB_OUTPUT
+
+      - name: Write formula and push
+        env:
+          GITHUB_TOKEN: ${{ secrets.TAP_PUSH_TOKEN }}
+          DARWIN_ARM64_SHA: ${{ steps.shas.outputs.darwin_arm64_sha }}
+          DARWIN_X86_64_SHA: ${{ steps.shas.outputs.darwin_x86_64_sha }}
+          LINUX_X86_64_SHA: ${{ steps.shas.outputs.linux_x86_64_sha }}
+          LINUX_AARCH64_SHA: ${{ steps.shas.outputs.linux_aarch64_sha }}
+        run: |
+          set -euo pipefail
+          TAP_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+
+          if [[ -z "${DARWIN_ARM64_SHA}" || -z "${DARWIN_X86_64_SHA}" || -z "${LINUX_X86_64_SHA}" || -z "${LINUX_AARCH64_SHA}" ]]; then
+            echo "Missing required SHAs for Homebrew formula." >&2
+            exit 1
+          fi
+
+          gh repo clone "${TAP_REPO}" tap || git init tap
+
+          cd tap
+          mkdir -p "$(dirname "${FORMULA_PATH}")"
+
+          # Top-level `if OS.mac?` / `if OS.linux?` with an arch `else`
+          # fallback is the reliable form; the on_macos/on_intel DSL and
+          # Hardware::CPU.intel? both misbehave on Homebrew setups where CPU
+          # detection returns :dunno (yetidevworks/bosun#1).
+          printf '%s\n' \
+            "class Audibility < Formula" \
+            "  desc \"Your Audible library, sorted — with habit-weighted new-release alerts\"" \
+            "  homepage \"https://github.com/${GITHUB_REPOSITORY}\"" \
+            "  license \"MIT\"" \
+            "  version \"${VER}\"" \
+            "" \
+            "  if OS.mac?" \
+            "    if Hardware::CPU.arm?" \
+            "      url \"${TAP_URL}/audibility-darwin-aarch64.tar.gz\"" \
+            "      sha256 \"${DARWIN_ARM64_SHA}\"" \
+            "    else" \
+            "      url \"${TAP_URL}/audibility-darwin-x86_64.tar.gz\"" \
+            "      sha256 \"${DARWIN_X86_64_SHA}\"" \
+            "    end" \
+            "  end" \
+            "" \
+            "  if OS.linux?" \
+            "    if Hardware::CPU.arm?" \
+            "      url \"${TAP_URL}/audibility-linux-aarch64.tar.gz\"" \
+            "      sha256 \"${LINUX_AARCH64_SHA}\"" \
+            "    else" \
+            "      url \"${TAP_URL}/audibility-linux-x86_64.tar.gz\"" \
+            "      sha256 \"${LINUX_X86_64_SHA}\"" \
+            "    end" \
+            "  end" \
+            "" \
+            "  def install" \
+            "    bin.install \"audibility\"" \
+            "  end" \
+            "" \
+            "  test do" \
+            "    assert_match \"audibility\", shell_output(\"#{bin}/audibility --version\")" \
+            "  end" \
+            "end" > "${FORMULA_PATH}"
+
+          git config user.name "audibility-bot"
+          git config user.email "audibility-bot@users.noreply.github.com"
+          git add "${FORMULA_PATH}"
+          if git diff --cached --quiet; then
+            echo "No formula changes to commit."
+            exit 0
+          fi
+          git commit -m "audibility ${VER}: update Homebrew formula"
+
+          git remote set-url origin "https://github.com/${TAP_REPO}.git" || git remote add origin "https://github.com/${TAP_REPO}.git"
+          gh auth setup-git
+          git push origin HEAD:main
