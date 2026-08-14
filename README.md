@@ -6,6 +6,8 @@ Audibility is a local, private terminal app. It syncs your Audible library (20 y
 
 Everything stays on your machine: one SQLite file, one auth file, no server, no telemetry.
 
+![Audibility TUI — library view with the series popup open](audibility-screenshot.png)
+
 ## Status
 
 Early scaffold. The importer, browser TUI, scoring engine, and release polling work; native library sync (device registration + signed API requests) is implemented but young. Expect rough edges.
