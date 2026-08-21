@@ -10,7 +10,7 @@ Everything stays on your machine: one SQLite file, one auth file, no server, no 
 
 ## Status
 
-Early scaffold. The importer, browser TUI, scoring engine, and release polling work; native library sync (device registration + signed API requests) is implemented but young. Expect rough edges.
+Stable for the paths most people use: importing an `audible-cli` export, browsing and sorting the library, the scoring engine, and new-release polling. Native library sync, meaning device registration and signed API requests, works but has had far less mileage than the import path. If you want the quiet route, start with the export.
 
 ## Quick start
 

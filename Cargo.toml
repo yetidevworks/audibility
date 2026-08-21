@@ -6,7 +6,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/yetidevworks/audibility"
@@ -14,7 +14,7 @@ authors = ["YetiDevWorks"]
 
 [workspace.dependencies]
 # Internal crates
-audibility-core = { path = "crates/audibility-core", version = "0.1.0" }
+audibility-core = { path = "crates/audibility-core", version = "1.0.0" }
 
 # Async runtime
 tokio = { version = "1", features = ["full"] }
